@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drip's trip</title>
+<meta name="claude:search" content="An interactive 3D story of how rain forms, told by Drip, a raindrop made of liquid glass. Scroll to follow Drip from a puddle up into a cloud and back down; tap droplets to merge them, guess how many make a raindrop, and drag a slider to see real raindrop shapes. Looks like a glossy futuristic water-cycle explainer with a talking cartoon character.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff;--soft:rgba(255,255,255,.78);--acc:#FF6B5A;--dark:#0D1B33;--glass:rgba(255,255,255,.14);--line:rgba(255,255,255,.35)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#3B4C8C;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;z-index:0}
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:16px;padding:14px max(4vw,16px);pointer-events:none}
+header b{font:700 20px/1 Sora,sans-serif;letter-spacing:-.02em;pointer-events:auto}
+header nav{display:flex;gap:8px;margin-left:auto;pointer-events:auto}
+header nav a{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.35);border:0;display:block}
+header nav a.on{background:#fff;transform:scale(1.3)}
+button,.btn{font:600 16px/1 Inter,sans-serif;color:var(--dark);background:#fff;border:0;border-radius:999px;padding:14px 22px;min-height:44px;cursor:pointer;pointer-events:auto}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+#snd{background:rgba(255,255,255,.16);color:#fff;border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#snd[aria-pressed=true]{background:#fff;color:var(--dark)}
+main{position:relative;z-index:2}
+section{min-height:165vh;padding:0 max(5vw,16px)}
+.txt{position:sticky;top:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:470px;padding-block:96px 40px}
+.txt h1,.txt h2{font:700 clamp(36px,5.4vw,60px)/1.03 Sora,sans-serif;letter-spacing:-.035em;margin:0 0 18px;text-wrap:balance}
+.txt h2{font-size:clamp(32px,4.4vw,50px)}
+.txt p{margin:0 0 14px;color:var(--soft);font-size:17px;max-width:60ch}
+.txt p strong{color:#fff;font-weight:600}
+.fact{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px}
+.fact div{font:600 13px/1.3 Inter;color:var(--soft)}
+.fact div span{display:block;font:700 clamp(30px,3.6vw,44px)/1 Sora;color:#fff;letter-spacing:-.03em;margin-bottom:4px}
+.txt{text-shadow:0 1px 14px rgba(13,27,51,.35)}
+.light .txt{text-shadow:none}
+.light{--ink:#0D1B33;--soft:rgba(13,27,51,.72);color:var(--ink)}
+.light .txt p strong,.light .fact div span{color:var(--ink)}
+.hint{display:inline-flex;align-items:center;gap:10px;font:500 14px/1.3 Inter;color:var(--soft);margin-top:10px}
+.hint i{width:22px;height:34px;border:2px solid currentColor;border-radius:12px;position:relative}
+.hint i:after{content:"";position:absolute;left:50%;top:6px;width:4px;height:7px;margin-left:-2px;border-radius:2px;background:currentColor;animation:sc 1.6s infinite}
+@keyframes sc{0%{transform:translateY(0);opacity:1}80%{transform:translateY(10px);opacity:0}100%{opacity:0}}
+#count{font:700 clamp(46px,6.4vw,76px)/1 Sora,sans-serif;letter-spacing:-.04em;color:var(--acc);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+input{font:600 16px/1 Inter;min-height:48px;width:190px;padding:12px 16px;border-radius:999px;border:2px solid rgba(13,27,51,.2);background:#fff;color:var(--dark)}
+#res{min-height:48px;font-weight:600;margin:12px 0 0}
+#res b{color:var(--acc)}
+.light button.alt{background:var(--dark);color:#fff}
+label.sz{display:block;font:600 15px Inter;margin-top:16px}
+input[type=range]{width:100%;max-width:360px;padding:0;border:0;background:transparent;accent-color:#fff;min-height:44px}
+.shapes{display:flex;gap:26px;align-items:flex-end;margin-top:10px}
+.shapes figure{margin:0;text-align:center;font:600 13px Inter;color:var(--soft)}
+#bub{position:fixed;z-index:3;left:0;top:0;max-width:240px;padding:12px 16px;border-radius:20px 20px 20px 6px;background:rgba(255,255,255,.92);color:var(--dark);font:600 15px/1.35 Inter;box-shadow:0 10px 30px rgba(10,20,40,.18);pointer-events:none;opacity:0;transition:opacity .25s}
+#bub.on{opacity:1}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#3B4C8C;font:600 18px Sora;transition:opacity .6s}
+#load.off{opacity:0;pointer-events:none}
+footer{position:relative;z-index:2;padding:28px max(5vw,16px) 40px;color:rgba(255,255,255,.7);font-size:14px}
+footer a{color:#fff}
+@media(max-width:760px){
+ .txt{justify-content:flex-end;padding-block:80px 28px;max-width:none}
+ .txt>*{position:relative}
+ .txt:before{content:"";position:absolute;inset:auto -5vw 0 -5vw;height:62%;background:linear-gradient(to top,rgba(13,27,51,.62),rgba(13,27,51,0));pointer-events:none}
+ .light .txt:before{background:linear-gradient(to top,rgba(255,255,255,.85),rgba(255,255,255,0))}
+ #bub{max-width:200px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.hint i:after{animation:none}#bub{transition:none}}
+</style>
+</head>
+<body>
+<div id="load" role="status">Filling the puddle…</div>
+<canvas id="gl" aria-label="A 3D raindrop called Drip on its trip through the water cycle"></canvas>
+<header>
+  <b>Drip</b>
+  <nav id="dots" aria-label="Chapters"></nav>
+  <button id="snd" aria-pressed="false">Sound off</button>
+</header>
+<div id="bub" aria-live="polite"></div>
+<main>
+  <section id="hook"><div class="txt">
+    <h1>I've been to the sky three times this week.</h1>
+    <p>Meet <strong>Drip</strong>, a raindrop made of water and attitude. Scroll to follow Drip from a puddle to the sky and back. Click Drip. Move your mouse: Drip is watching you.</p>
+    <span class="hint"><i></i>Scroll to start the trip</span>
+  </div></section>
+  <section id="sun"><div class="txt">
+    <h2>The sun lifts water into the air</h2>
+    <p>Sunlight warms the puddle. The fastest water molecules escape and become <strong>water vapour</strong>: an invisible gas that rises with the warm air.</p>
+    <p>You can't see vapour. Steam you can see is already tiny droplets again.</p>
+  </div></section>
+  <section id="climb"><div class="txt">
+    <h2>Rising air gets colder</h2>
+    <p>Air cools by <strong>about 10 °C for every kilometre</strong> it rises. Cold air can't hold as much vapour, so the vapour sticks to tiny specks of dust, salt or smoke and becomes a droplet.</p>
+    <div class="fact"><div><span id="tmp">20 °C</span>air around Drip</div><div><span id="alt">0.0 km</span>height</div></div>
+  </div></section>
+  <section id="cloud" class="light"><div class="txt">
+    <h2>A million droplets make one raindrop</h2>
+    <p>A cloud droplet is about <strong>0.02 mm</strong> wide, so light that rising air holds it up. Droplets bump into each other and merge. <strong>Tap the cloud</strong> to merge droplets into Drip.</p>
+    <div id="count">1</div><div style="font:600 14px Inter;color:var(--soft)">droplets inside Drip</div>
+    <p style="margin-top:18px"><strong>How many droplets make one 2 mm raindrop?</strong> Guess first.</p>
+    <form class="row" id="gform"><input id="guess" inputmode="numeric" placeholder="Your guess" aria-label="Your guess"><button>Check</button></form>
+    <p id="res" aria-live="polite"></p>
+    <div class="row"><button class="alt" id="all">Merge them all</button></div>
+  </div></section>
+  <section id="fall"><div class="txt">
+    <h2>Raindrops are not tear-shaped</h2>
+    <p>Small drops stay round. As a drop falls, the air pushes its bottom flat, like a <strong>burger bun</strong>. A 2 mm drop falls at about 6.5 m/s. Bigger than about 5 mm, it breaks apart.</p>
+    <label class="sz" for="size">Drop size: <span id="szv">2.0 mm</span></label>
+    <input type="range" id="size" min="0.5" max="6" step="0.1" value="2">
+    <p id="szt" style="font-weight:600;color:#fff;margin-top:6px">Flat underneath, round on top.</p>
+  </div></section>
+  <section id="home"><div class="txt">
+    <h2>Back in the puddle. And then, again.</h2>
+    <p>Drip lands, the sun comes out, and the trip starts over. Puddle, vapour, cloud, rain: this loop is the <strong>water cycle</strong>, and every drop you see has done it many times.</p>
+    <div class="row"><button id="again">Start the trip again</button></div>
+  </div></section>
+</main>
+<footer>Science: cloud droplets are about 0.01–0.02 mm; about a million make a 2 mm drop; air cools about 10 °C per km when it rises without mixing. Voice: an AI voice made on device.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+const T = THREE, $ = s => document.querySelector(s);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CH = ['hook','sun','climb','cloud','fall','home'];
+$('#dots').innerHTML = CH.map((c,i) => `<a href="#${c}" aria-label="Chapter ${i+1}"></a>`).join('');
+
+/* ---------- renderer ---------- */
+const cv = $('#gl');
+const R = new T.WebGLRenderer({canvas: cv, antialias: true});
+R.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+const S = new T.Scene(); S.fog = new T.Fog(0xf4b9a3, 18, 75); const cam = new T.PerspectiveCamera(40, 1, .1, 400);
+
+/* environment: a soft studio with light panels, so glass has something beautiful to reflect */
+{ const es = new T.Scene();
+  es.add(new T.Mesh(new T.SphereGeometry(50, 32, 16), new T.ShaderMaterial({side: T.BackSide,
+    vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec3 p;void main(){vec3 a=vec3(.25,.35,.62),b=vec3(1.,.82,.72);gl_FragColor=vec4(mix(b,a,smoothstep(-.4,.8,p.y)),1.);}'})));
+  [[0,30,0,40,40,6],[-26,8,10,10,22,5],[24,12,-6,8,26,4],[0,-6,30,30,6,2]].forEach(([x,y,z,w,h,k]) => {
+    const m = new T.Mesh(new T.PlaneGeometry(w,h), new T.MeshBasicMaterial({color: new T.Color(k,k,k*1.05), side: T.DoubleSide}));
+    m.position.set(x,y,z); m.lookAt(0,0,0); es.add(m); });
+  S.environment = new T.PMREMGenerator(R).fromScene(es, .04).texture; }
+
+/* sky: a big gradient sphere whose colours follow the story */
+const skyU = {top: {value: new T.Color()}, bot: {value: new T.Color()}, t: {value: 0}};
+const sky = new T.Mesh(new T.SphereGeometry(150, 48, 24), new T.ShaderMaterial({side: T.BackSide, depthWrite: false, uniforms: skyU,
+  vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform vec3 top,bot;uniform float t;varying vec3 p;
+    void main(){float h=smoothstep(-.35,.7,p.y+.06*sin(p.x*5.+t*.3)*cos(p.z*4.-t*.2));gl_FragColor=vec4(mix(bot,top,h),1.);}`}));
+S.add(sky);
+const PAL = [ // top, bottom per chapter
+  ['#33458A','#F4B9A3'], ['#4C7DD4','#FFD9B5'], ['#1F5FC4','#9ACDF6'], ['#CFE0F1','#FAFCFE'], ['#0F3D8C','#64AEF2'], ['#33458A','#F4B9A3']].map(p => p.map(c => new T.Color(c)));
+
+const key = new T.DirectionalLight(0xffffff, .9); key.position.set(4, 8, 6); S.add(key);
+S.add(new T.HemisphereLight(0xdfeeff, 0x2a3350, .3));
+const sunLight = new T.PointLight(0xffb36b, 0, 40); S.add(sunLight);
+
+/* water floor + glass city */
+const floor = new T.Mesh(new T.CircleGeometry(60, 64), new T.MeshStandardMaterial({color: 0x0a1224, roughness: .55, metalness: 0, envMapIntensity: .12}));
+floor.rotation.x = -Math.PI/2; S.add(floor);
+const pud = new T.Mesh(new T.CircleGeometry(2.6, 64), new T.MeshPhysicalMaterial({color: 0x2c4a7c, roughness: .05, metalness: 0, clearcoat: 1, envMapIntensity: .45}));
+pud.rotation.x = -Math.PI/2; pud.position.y = .005; S.add(pud);
+/* ripples */
+const ripples = [...Array(6)].map(() => { const r = new T.Mesh(new T.TorusGeometry(1, .012, 8, 96), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0}));
+  r.rotation.x = Math.PI/2; r.position.y = .02; r.userData.t = 99; S.add(r); return r; });
+let ri = 0; const ripple = (x = 0, z = 0) => { const r = ripples[ri++ % ripples.length]; r.position.x = x; r.position.z = z; r.userData.t = 0; };
+
+/* sun */
+const sun = new T.Group();
+sun.add(new T.Mesh(new T.SphereGeometry(1.1, 48, 24), new T.MeshBasicMaterial({color: 0xffc98a})));
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const r = g.createRadialGradient(64,64,0,64,64,64); r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(.4,'rgba(255,255,255,.35)'); r.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0,0,128,128); return new T.CanvasTexture(c); })();
+const halo = new T.Sprite(new T.SpriteMaterial({map: glowTex, color: 0xffb070, transparent: true, depthWrite: false})); halo.scale.set(7,7,1); sun.add(halo);
+sun.position.set(5.5, 4.5, -8); S.add(sun);
+
+/* clouds: soft puffs for the climb and a dense cloud at the top */
+const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) { const x = 60 + ((i*73) % 136), y = 80 + ((i*41) % 96), rr = 34 + (i*13) % 40;
+    const r = g.createRadialGradient(x,y,0,x,y,rr); r.addColorStop(0,'rgba(255,255,255,.5)'); r.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0,0,256,256); }
+  return new T.CanvasTexture(c); })();
+const puffs = [];
+const addPuff = (x,y,z,s,o) => { const p = new T.Sprite(new T.SpriteMaterial({map: puffTex, transparent: true, depthWrite: false, opacity: o}));
+  p.position.set(x,y,z); p.scale.set(s, s*.62, 1); p.userData.o = o; S.add(p); puffs.push(p); };
+for (let i = 0; i < 22; i++) addPuff((i % 2 ? 1 : -1)*(6 + (i*7) % 7), 7 + i*.55, -7 - (i*3) % 9, 7 + (i % 4)*2, .5);
+for (let i = 0; i < 46; i++) { const a = i*2.39, r = 3 + (i % 7)*1.3; addPuff(Math.cos(a)*r, 19.5 + (i % 9)*.55, -2 - Math.abs(Math.sin(a))*r, 7 + (i % 3)*3, .95); }
+
+/* Drip: a liquid glass sphere with a face */
+const drip = new T.Group(), body = new T.Group(); drip.add(body); S.add(drip);
+const glassMat = new T.MeshPhysicalMaterial({color: 0xe8f6ff, transmission: 1, thickness: 1.6, roughness: .03, ior: 1.33, clearcoat: 1, clearcoatRoughness: .05,
+  attenuationColor: new T.Color('#4a9cff'), attenuationDistance: 1.9, envMapIntensity: 1.0, specularIntensity: 1});
+const glass = new T.Mesh(new T.SphereGeometry(1, 96, 64), glassMat); body.add(glass);
+const white = new T.MeshPhysicalMaterial({color: 0xffffff, roughness: .25, clearcoat: 1}), black = new T.MeshPhysicalMaterial({color: 0x0d1b33, roughness: .2, clearcoat: 1});
+const face = new T.Group(); body.add(face);
+const eyes = [-1, 1].map(s => { const g = new T.Group(); g.position.set(.34*s, .2, .86);
+  const w = new T.Mesh(new T.SphereGeometry(.22, 32, 16), white); w.scale.z = .55; g.add(w);
+  const p = new T.Mesh(new T.SphereGeometry(.1, 24, 12), black); p.position.z = .1; g.add(p);
+  const h = new T.Mesh(new T.SphereGeometry(.03, 12, 8), white); h.position.set(.04, .05, .16); p.add(h);
+  g.userData.p = p; face.add(g); return g; });
+const brows = [-1, 1].map(s => { const b = new T.Mesh(new T.CapsuleGeometry(.025, .2, 4, 8), black); b.rotation.z = Math.PI/2; b.position.set(.34*s, .5, .84); face.add(b); return b; });
+const smile = new T.Mesh(new T.TorusGeometry(.2, .035, 12, 40, Math.PI), black); smile.rotation.z = Math.PI; smile.position.set(0, -.17, .93); face.add(smile);
+const oMouth = new T.Mesh(new T.SphereGeometry(.12, 24, 16), black); oMouth.scale.set(.85, 1.1, .4); oMouth.position.set(0, -.28, .92); face.add(oMouth);
+const twin = new T.Mesh(new T.SphereGeometry(1, 64, 32), glassMat); twin.visible = false; S.add(twin);
+
+/* vapour: points that leave the puddle and become Drip again */
+const VN = 900, vg = new T.BufferGeometry(), vpos = new Float32Array(VN*3), vseed = new Float32Array(VN*3);
+for (let i = 0; i < VN; i++) { const u = Math.acos(1 - 2*((i + .5)/VN)), v = i*2.39996;
+  vseed.set([Math.sin(u)*Math.cos(v), Math.cos(u), Math.sin(u)*Math.sin(v)], i*3); }
+vg.setAttribute('position', new T.BufferAttribute(vpos, 3));
+const vap = new T.Points(vg, new T.PointsMaterial({size: .16, map: glowTex, color: 0xe6f4ff, transparent: true, opacity: 0, depthWrite: false}));
+S.add(vap);
+
+/* dust speck */
+const dust = new T.Mesh(new T.IcosahedronGeometry(.09, 0), new T.MeshPhysicalMaterial({color: 0xd9cbb3, roughness: .6})); S.add(dust);
+
+/* cloud droplets you can tap */
+const DN = 240, dropG = new T.SphereGeometry(.07, 16, 12);
+const drops = new T.InstancedMesh(dropG, new T.MeshPhysicalMaterial({color: 0xffffff, transmission: 1, thickness: .3, roughness: .05, ior: 1.33, envMapIntensity: 1.6}), DN);
+const dd = [...Array(DN)].map((_, i) => { const a = i*2.39996, r = 1.2 + (i % 11)*.32, y = (i % 17)/17*3.2 - 1.6;
+  return {x: Math.cos(a)*r*1.4, y, z: Math.sin(a)*r*.6 - .6, live: true, fly: -1}; });
+S.add(drops);
+
+/* rain streaks for the fall */
+const LN = 220, lg = new T.BufferGeometry(), lp = new Float32Array(LN*6);
+lg.setAttribute('position', new T.BufferAttribute(lp, 3));
+const streaks = new T.LineSegments(lg, new T.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0}));
+const ls = [...Array(LN)].map((_, i) => ({x: ((i*97) % 200)/10 - 10, z: -((i*53) % 140)/10 + 2, y: ((i*31) % 160)/10 - 8}));
+S.add(streaks);
+
+/* splash */
+const SN = 140, sg = new T.BufferGeometry(), sp = new Float32Array(SN*3), sv = [...Array(SN)].map((_, i) => { const a = i*2.39996, k = .6 + (i % 7)*.12; return [Math.cos(a)*k*2.2, 2.4 + (i % 5)*.5, Math.sin(a)*k*2.2]; });
+sg.setAttribute('position', new T.BufferAttribute(sp, 3));
+const splash = new T.Points(sg, new T.PointsMaterial({size: .09, map: glowTex, color: 0xdff2ff, transparent: true, opacity: 0, depthWrite: false})); S.add(splash);
+let splashT = 99;
+
+/* ---------- story state ---------- */
+const st = {merged: 1, extra: 0, target: 0, size: 2, jelly: 0, blink: 0, mx: 0, my: 0, face: 'smile', lastCh: -1};
+const ease = x => x < .5 ? 2*x*x : 1 - (-2*x + 2)**2/2, cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), seg = (x, a, b) => cl((x - a)/(b - a));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+
+/* voice */
+let soundOn = false, queue = [], playing = null;
+const LINES = {d01:"I've been to the sky three times this week.", d02:"Let me show you how.", d03:"The sun is heating my puddle. Wait, wait, I'm not ready!",
+  d04:"And just like that, I turn into vapour. Now you can't see me.", d05:"The higher I go, the colder it gets. My face is freezing!",
+  d06:"Cold air can't hold me, so I grab a tiny piece of dust. Please don't judge me.", d07:"Now I'm a cloud droplet. The rising air keeps me floating.",
+  d08:"Hey! Stop crashing into me!", d09:"How many droplets make one raindrop? Type your guess!", c3:"Three!", c2:"Two!", c1:"One!", d11:"One million! Now I'm a big raindrop.",
+  d12:"Oh no. I'm too heavy now. The air can't hold me anymore.", d13:"Help! I'm falling!", d14:"Raindrops are not shaped like tears. We look more like a burger bun.",
+  d15:"Back in my puddle. Home, sweet home.", d16:"Wait. Not again!", tickle:"Hey, that tickles!"};
+const CHLINES = [['d01','d02'], ['d03','d04'], ['d05','d06'], ['d07','d09'], ['d12','d13','d14'], ['d15','d16']];
+const bub = $('#bub'); let bubTimer = 0;
+const say = id => { bub.textContent = LINES[id]; bub.classList.add('on'); clearTimeout(bubTimer);
+  bubTimer = setTimeout(() => bub.classList.remove('on'), 1200 + LINES[id].length*60); };
+const next = () => { if (!queue.length) { playing = null; return; } const id = queue.shift(); say(id);
+  if (!soundOn || id === 'tickle') { playing = setTimeout(next, 900 + LINES[id].length*55); return; }
+  const a = new Audio('voice/' + (id === 'd09' ? 'd09' : id) + '.mp3'); playing = a; a.onended = () => setTimeout(next, 250); a.onerror = next; a.play().catch(next); };
+const speak = (ids, now) => { if (now) { if (playing && playing.pause) playing.pause(); else clearTimeout(playing); queue = []; playing = null; }
+  queue.push(...ids); if (!playing) next(); };
+$('#snd').onclick = e => { soundOn = !soundOn; e.currentTarget.setAttribute('aria-pressed', soundOn); e.currentTarget.textContent = soundOn ? 'Sound on' : 'Sound off';
+  if (soundOn) speak(CHLINES[Math.max(0, st.lastCh)], true); };
+
+/* merging in the cloud */
+const countEl = $('#count'); let shownCount = 1;
+const merge = id => { const d = dd[id]; if (!d || !d.live) return; d.live = false; d.fly = 0; st.merged++;
+  if (st.merged === 2) speak(['d08'], true); };
+const tapCloud = e => { const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(e.clientX/innerWidth*2 - 1, -(e.clientY/innerHeight)*2 + 1), cam);
+  const hit = r.intersectObject(drops)[0]; let id = hit ? hit.instanceId : -1;
+  if (id < 0 || !dd[id].live) { let best = 1e9; dd.forEach((d, i) => { if (d.live) { const k = d.x*d.x + d.y*d.y; if (k < best) { best = k; id = i; } } }); }
+  merge(id); };
+$('#gform').onsubmit = e => { e.preventDefault(); const g = parseFloat(($('#guess').value || '').replace(/[^0-9.]/g, ''));
+  const res = $('#res'); if (!g) { res.textContent = 'Type a number first.'; return; }
+  const k = 1e6/g; res.innerHTML = '';
+  const b = document.createElement('b'); b.textContent = fmt(1e6);
+  res.append('The answer is about ', b, '. ', k > 1.5 ? `Your guess was ${fmt(k)} times too small!` : k < .67 ? `Your guess was ${fmt(1/k)} times too big!` : 'Wow, very close!'); };
+$('#all').onclick = () => { st.target = 1e6; speak(['c3','c2','c1','d11'], true); };
+const size = $('#size'); size.oninput = () => { st.size = +size.value; $('#szv').textContent = st.size.toFixed(1) + ' mm';
+  $('#szt').textContent = st.size < 1 ? 'Tiny drops are perfect spheres.' : st.size <= 5 ? 'Flat underneath, round on top.' : 'Too big: the drop breaks apart.'; };
+$('#again').onclick = () => scrollTo({top: 0, behavior: reduce ? 'auto' : 'smooth'});
+
+/* pointer: eyes follow, click Drip to make it wobble */
+addEventListener('pointermove', e => { st.mx = e.clientX/innerWidth*2 - 1; st.my = -(e.clientY/innerHeight)*2 + 1; });
+cv.addEventListener('click', e => { const p = prog(); const ch = Math.floor(p);
+  const r = new T.Raycaster(); r.setFromCamera(new T.Vector2(e.clientX/innerWidth*2 - 1, -(e.clientY/innerHeight)*2 + 1), cam);
+  if (r.intersectObject(glass)[0]) { st.jelly = 1; if (ch !== 3) speak(['tickle'], true); }
+  if (ch === 3) tapCloud(e); else if (ch === 0 || ch === 5) { const h = r.intersectObject(pud)[0]; if (h) ripple(h.point.x, h.point.z); } });
+main_click_passthrough: { document.querySelector('main').addEventListener('click', e => { if (e.target.closest('button,input,form,a,label')) return; cv.dispatchEvent(new MouseEvent('click', {clientX: e.clientX, clientY: e.clientY})); }); }
+
+/* ---------- layout + scroll ---------- */
+const secs = [...document.querySelectorAll('section')];
+const prog = () => { const y = scrollY + innerHeight*.35; let i = secs.findIndex(s => s.offsetTop + s.offsetHeight > y); if (i < 0) i = secs.length - 1;
+  const s = secs[i]; return Math.min(5.999, i + cl((y - s.offsetTop)/s.offsetHeight)); };
+let wide = true;
+const size_ = () => { const w = cv.clientWidth, h = cv.clientHeight; R.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); wide = w > 760; };
+const ro = new ResizeObserver(size_); ro.observe(cv); size_();
+
+/* drip height along the trip */
+const dripY = p => p < 1 ? 1 : p < 2 ? 1 + ease(seg(p, 1.45, 2))*5 : p < 3 ? 6 + ease(seg(p, 2, 3))*14 : p < 4 ? 20 : p < 5 ? 20 - ease(seg(p, 4.05, 4.97))*19 : 1;
+
+const V = new T.Vector3(), M = new T.Matrix4(), Q = new T.Quaternion(), SC = new T.Vector3(), clock = new T.Clock();
+let t = 0, sm = 0, shiver = 0;
+const frame = () => {
+  const dt = Math.min(clock.getDelta(), .05); if (!reduce) t += dt;
+  const p = prog(); sm += (p - sm)*(reduce ? 1 : Math.min(1, dt*6)); const ch = Math.min(5, Math.floor(sm)), f = sm - ch;
+  if (Math.floor(p) !== st.lastCh) { st.lastCh = Math.floor(p); document.querySelectorAll('#dots a').forEach((a, i) => a.classList.toggle('on', i === st.lastCh));
+    speak(CHLINES[st.lastCh], true); }
+
+  /* sky colours */
+  const c0 = PAL[ch], c1 = PAL[Math.min(5, ch + 1)], k = ease(seg(f, .6, 1));
+  skyU.top.value.copy(c0[0]).lerp(c1[0], k); skyU.bot.value.copy(c0[1]).lerp(c1[1], k); skyU.t.value = t; S.fog.color.copy(skyU.bot.value);
+  document.body.style.background = '#' + skyU.top.value.getHexString();
+
+  /* Drip position, size and shape */
+  const y = dripY(sm), ox = wide ? 1.5 : 0; pud.position.x = ox;
+  let s = 1, vapour = 0, sy = 1, sx = 1;
+  if (ch === 1) { vapour = ease(seg(f, .45, .85)); s = 1 - vapour*.99; }
+  if (ch === 2) { vapour = 1 - ease(seg(f, .8, .95)); s = .01 + .24*ease(seg(f, .8, .95)); }
+  const mergedScale = .25 + .95*Math.cbrt(Math.min(1, shownCount/1e6)) + Math.min(.12, (st.merged - 1)*.004);
+  if (ch === 3) s = Math.max(mergedScale, .25 + .95*ease(seg(f, .78, .98)));
+  if (ch === 4) { s = 1.2; const z = st.size; const r = cl((z - 1)/4); sy = 1 - .2*r; sx = 1 + .09*r; s = 1.2*(.75 + .1*z)/1; }
+  if (ch === 5) s = 1;
+  if (ch === 3 && st.target && shownCount < st.target) { shownCount = Math.min(st.target, shownCount + Math.max(1, (st.target - shownCount)*dt*1.4 + 2000*dt)); }
+  if (ch === 3 || st.merged > 1) { const v = Math.max(shownCount, st.merged); if (Math.round(v) !== +countEl.dataset.v) { countEl.dataset.v = Math.round(v); countEl.textContent = fmt(v); } }
+  st.jelly *= Math.exp(-dt*3);
+  const jw = Math.sin(t*18)*st.jelly*.12;
+  drip.position.set(ox, y*s > 0 ? y + (ch === 0 || ch === 5 ? (s - 1) : 0) : y, 0);
+  if (ch === 0 || ch === 5) drip.position.y = 1 + Math.sin(t*1.6)*.03;
+  shiver = ch === 2 && f > .25 && f < .6 ? 1 : 0;
+  drip.position.x += shiver*Math.sin(t*70)*.025;
+  body.scale.set(s*sx*(1 + jw), s*sy*(1 - jw) * (1 + Math.sin(t*2.2)*.015), s*sx);
+  glass.visible = face.visible = s > .03;
+  const big = ch === 4 && st.size > 5; twin.visible = big;
+  if (big) { drip.position.x = ox - .75; twin.position.set(ox + 1.05, y + .35, 0); twin.scale.setScalar(.7); body.scale.multiplyScalar(.8); }
+  glassMat.attenuationColor.set(shiver ? '#a9e3ff' : '#6fb7ff');
+
+  /* face: expressions, eyes follow the pointer, blink */
+  let mood = 'smile';
+  if (ch === 1 && f > .2) mood = 'o'; if (shiver) mood = 'o'; if (ch === 3 && st.jellyHit > t) mood = 'o';
+  if (ch === 4) mood = f < .3 ? 'flat' : f < .62 ? 'o' : 'smile'; if (ch === 5 && f > .55) mood = 'o';
+  smile.visible = mood === 'smile'; oMouth.visible = mood === 'o';
+  if (mood === 'flat') { smile.visible = true; smile.scale.set(1, .15, 1); } else smile.scale.set(1, 1, 1);
+  const bl = (t % 3.4) < .12 || (ch === 5 && f > .15 && f < .5) ? .12 : mood === 'o' ? 1.2 : 1;
+  eyes.forEach(e => { e.scale.y += (bl - e.scale.y)*.5; e.scale.x = mood === 'o' ? 1.15 : 1;
+    e.userData.p.position.x = cl(st.mx*.09 - (ox && wide ? .03 : 0), -.09, .09); e.userData.p.position.y = cl(st.my*.08 + (ch === 4 && f < .3 ? -.06 : 0), -.08, .08); });
+  brows.forEach((b, i) => { const w = mood === 'o' || mood === 'flat' ? .32 : 0; b.rotation.z = Math.PI/2 + (i ? -w : w); b.position.y = mood === 'o' ? .56 : .5; });
+  body.rotation.y = st.mx*.25; body.rotation.x = -st.my*.12;
+
+  /* vapour points */
+  vap.material.opacity = (ch === 1 ? vapour : ch === 2 ? vapour : 0)*.85;
+  for (let i = 0; i < VN; i++) { const a = vseed[i*3], b = vseed[i*3 + 1], c = vseed[i*3 + 2], sp2 = 1 + vapour*(.35 + (i % 5)*.22);
+    const rise = ((i*0.618 + t*.25) % 1)*vapour; vpos[i*3] = ox + a*sp2*(1 - rise*.4) + Math.sin(t*1.3 + i)*vapour*.25; vpos[i*3 + 1] = y + b*sp2*.7 + rise*3.2 - vapour*.6; vpos[i*3 + 2] = c*sp2*.8; }
+  vg.attributes.position.needsUpdate = true;
+
+  /* dust flies in at the end of the climb */
+  const dk = ch === 2 ? seg(f, .62, .82) : 0; dust.visible = ch === 2 && f > .6 && f < .86;
+  dust.position.set(ox - 4 + 4*ease(dk), y + 1.5 - 1.5*ease(dk), 0); dust.rotation.set(t*3, t*2, 0);
+
+  /* sun + light */
+  const sunK = ch === 1 ? ease(seg(f, 0, .35)) : ch === 0 ? 0 : ch === 5 ? ease(seg(f, .5, .7)) : ch === 2 ? 1 - seg(f, 0, .4) : 0;
+  sun.position.y = 1 + sunK*4.5 + (ch === 2 ? y - 1 : 0); sun.visible = sunK > .01; sunLight.intensity = sunK*12; sunLight.position.copy(sun.position);
+  halo.material.opacity = sunK*.55;
+
+  /* clouds fade in/out by height */
+  puffs.forEach(q => { const d = Math.abs(q.position.y - y); q.material.opacity = q.userData.o*cl(1 - (d - 3)/6)*(ch >= 2 && ch <= 4 ? 1 : 0); });
+
+  /* droplets: only inside the cloud */
+  const inCloud = ch === 3 ? 1 : 0;
+  dd.forEach((d, i) => { let x = d.x + ox, yy = 20 + d.y + Math.sin(t*.8 + i)*.08, z = d.z, sc = inCloud*(d.live || d.fly >= 0 ? 1 : 0);
+    if (st.target && shownCount > 2000 && d.live) { d.live = false; d.fly = 0; }
+    if (d.fly >= 0) { d.fly += dt*2.6; const kk = ease(cl(d.fly)); x += (drip.position.x - x)*kk; yy += (drip.position.y - yy)*kk; z += (0 - z)*kk; if (d.fly >= 1) { d.fly = -1; sc = 0; if (!st.target) st.jelly = .7; } }
+    SC.setScalar(sc*(.8 + (i % 4)*.15)); V.set(x, yy, z); M.compose(V, Q, SC); drops.setMatrixAt(i, M); });
+  drops.instanceMatrix.needsUpdate = true; drops.visible = !!inCloud;
+
+  /* fall streaks */
+  const fallK = ch === 4 ? Math.sin(Math.PI*seg(f, .05, .95)) : 0; streaks.material.opacity = fallK*.55;
+  ls.forEach((l, i) => { l.y += dt*(6 + 30*fallK); if (l.y > 9) l.y -= 18; const yy = y + l.y;
+    lp.set([l.x + ox, yy, l.z, l.x + ox, yy + .5 + fallK*1.5, l.z], i*6); });
+  lg.attributes.position.needsUpdate = true;
+
+  /* splash when Drip lands */
+  if (ch === 5 && f < .12 && splashT > 5) { splashT = 0; ripple(ox, 0); ripple(ox + .3, .2); st.jelly = 1; }
+  if (ch !== 5) splashT = 99;
+  splashT += dt; const sk = splashT;
+  splash.material.opacity = cl(1 - sk/1.2)*.9;
+  sv.forEach((v, i) => sp.set([ox + v[0]*sk*.6, Math.max(0, .2 + v[1]*sk - 4.9*sk*sk), v[2]*sk*.6], i*3)); sg.attributes.position.needsUpdate = true;
+  ripples.forEach(r => { r.userData.t += dt; const a = r.userData.t; r.scale.setScalar(.3 + a*1.6); r.material.opacity = cl(1 - a/1.6)*.7; });
+  if (!reduce && (ch === 0 || ch === 5) && (t % 2.2) < dt) ripple(ox + Math.sin(t)*.6, Math.cos(t*1.3)*.4);
+
+  /* camera follows Drip */
+  const camZ = ch === 3 ? 7 : 7.6, camY = y + (ch === 0 || ch === 5 ? .9 : .3);
+  if (wide) { cam.position.set(.4, camY, camZ); cam.lookAt(.9, y - (ch === 0 || ch === 5 ? .1 : 0), 0); }
+  else { cam.position.set(0, camY - .2, camZ + 2.6); cam.lookAt(0, y - 2.1, 0); }
+
+  /* speech bubble follows Drip on screen */
+  V.copy(drip.position); V.y += 1.15*Math.max(.35, s); V.x += .6*Math.max(.35, s); V.project(cam);
+  const bx = Math.min((V.x*.5 + .5)*innerWidth, innerWidth - bub.offsetWidth - 12), by = Math.max(64, (-V.y*.5 + .5)*innerHeight - 40);
+  bub.style.transform = `translate(${Math.max(12, bx)}px, ${by}px)`;
+
+  /* climb readout */
+  if (ch === 2) { const km = 3*seg(f, .05, .7), tc = Math.round(20 - 10*km); $('#tmp').textContent = (tc < 0 ? '−' + (-tc) : tc) + ' °C'; $('#alt').textContent = km.toFixed(1) + ' km'; }
+
+  R.render(S, cam);
+};
+const tick = () => { frame(); requestAnimationFrame(tick); };
+requestAnimationFrame(() => { tick(); $('#load').classList.add('off'); });
+}
+</script>
+</body>
+</html>
